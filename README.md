@@ -50,8 +50,9 @@ OPTIONS:
 you can use `esbu new newentry` to start editing newentry.md after editing it you can either add it to entry queue or make it a draft.
 You can do `esbu build` to build every .md file in src(except for drafts).
 finalizing basically means all .md files in src will be turned to .html files, rss, summary and blog pages will be also be generated.
-when building, previous entries that have been built before will also be ignored,
-for example if you had entry1.md and built it yesterday, that means that if you create entry2.md today and build both entry1.md and entry2.md, entry1.md will not be built again. 
+Run `./esbu html` to rebuild HTML without writing RSS. Both commands regenerate
+existing entries from Markdown and copy `templates/style.css` to `dst/`.
+Keep customizations in the templates, as generated pages are overwritten.
 
 ## Templates
 You need to have all the files that are in the templates folder, Make sure you edit templates to suit your own blog, You can practically change everything in templates *EXCEPT* from strings that are in this %FORMAT%, they are used by esbu in order to generate pages so don't delete/change them.

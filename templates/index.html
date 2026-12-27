@@ -1,67 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title> Home </title>
-<body>
-<style>
-
-    body{
-        margin:1em auto;
-        max-width:40em;
-        font: sans-serif
-    }
-        .footer {
-                  position: absolute;
-                  bottom: 0px;
-                  background-color: #111;
-                  width: 40%;
-                  text-align: center;
-                  font:0.8em/1.62 sans-serif
-         }
-    blockquote, pre, code {
-        background-color: #f0f0f0;
-        border-color: #111;
-    }
-    h1,h2,h3 {
-        line-height:1.2
-    }
-    @media print{
-        body{
-            max-width:none
-        }
-    }
-    @media (prefers-color-scheme: dark){
-        body {color:#fff;background:#111}
-        a:link {color:#cdf}
-        a:hover, a:visited:hover {color:#def}
-        a:visited {color:#dcf}
-        blockquote, pre, code {
-                background-color: #2f2f2f;
-        }
-    }
-
-
-</style>
-
-<h1>HOME </h1>
-
-<hr>
-
-
-<p>This is a simple template for the summary page!</p>
-
-<h4 style='margin-bottom:0px'>The Most Recent Blog Post:</h4>
-
-<div style="border:1px solid #969696;margin-right:-9px">
-    <ul>
-
-    %ENTRIES%
-
-    </ul>
-</div>
-</body>
+<link rel="stylesheet" href="style.css">
 </head>
+<body>
+<h1>HOME </h1>
+<hr>
+<p>This is a simple template for the summary page!</p>
+<h4>The Most Recent Blog Post:</h4>
+%ENTRIES%
 <p class="footer"> Last Updated on %DATE%</p>
+</body>
 </html>

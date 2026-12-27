@@ -99,7 +99,6 @@ getdate () {
 
 # creates index.html alongside the summary of the most recent blog post
 addsummary () {
-        cat "$TEMPLATES"/index.html > "$DST"/index.html
         # Take 5 of the latest posts and order them from new to oldest.
         t=$(echo "$LATEST" | tail -n1);
         DATE=$(getdate "$t")
@@ -108,12 +107,23 @@ addsummary () {
         # Use the first markdown heading as the Title.
         TITLE=$(grep -m 1 "#" "$SRC"/"${filename%.html}".md | tr -d '#' )
         SUMMARY=$(sed -e "s/#.*//g" -e "s/.*<.*//g" "$SRC"/"${filename%.html}".md | tr "\n" " " | head -c400)
-        sed -i "/%ENTRIES%/a <p style='line-height:0px;margin-left:60%;text-align:center'><a href='https://$SITE/entries/$filename'> read more <\/a><//p>" "$DST"/index.html
-        sed -i "/%ENTRIES%/a <p style='font:0.9em sans-serif;margin-right:30px'>$SUMMARY... <//p>" "$DST"/index.html
-        sed -i "/%ENTRIES%/a <p style='font:0.8em sans-serif;text-align:center;margin-right:5%;margin-top:0%'>Date: $DATE</p><hr style='margin-right:30px'>" "$DST"/index.html
-        sed -i "/%ENTRIES%/a <p style='font:1.2em sans-serif;text-align:center;margin-right:5%;margin-bottom:0%'>$TITLE</p>" "$DST"/index.html
-        sed -i "s/%ENTRIES%//" "$DST"/index.html;
-        sed -i "s/%DATE%/$DATE/" "$DST"/index.html; 
+        TITLE="$TITLE" DATE="$DATE" CONTENT="$SUMMARY" URL="https://$SITE/entries/$filename" \
+        awk '
+            function render(line, key) {
+                while (match(line, /%(TITLE|DATE|CONTENT|URL)%/)) {
+                    key = substr(line, RSTART + 1, RLENGTH - 2)
+                    printf "%s%s", substr(line, 1, RSTART - 1), ENVIRON[key]
+                    line = substr(line, RSTART + RLENGTH)
+                }
+                print line
+            }
+            /%ENTRIES%/ {
+                while ((getline line < item) > 0) render(line)
+                next
+            }
+            { render($0) }
+        ' item="$TEMPLATES/summaryitem.html" "$TEMPLATES/index.html" > "$DST/index.html"
+
 }
 
 # Sort .md files in $SRC in order of creation time
@@ -187,8 +197,7 @@ addtags() {
                 done
 
                 # Add tag as title
-                sed -i "s/%TITLE%/$tag" "$DST"/tags/"$tag".html; 
-                sed -i "/%TAGS%/a <h1> $tag </h1>" "$DST"/tags/"$tag".html; 
+                sed -i "s/%TITLE%/$tag/" "$DST"/tags/"$tag".html;
                 sed -i "s/%TAGS%//" "$DST"/tags/"$tag".html;
         done 
 
@@ -224,17 +233,18 @@ addtags() {
 makepage () { 
         NAME=$(grep -m 1 "#" "$SRC/$1" | tr -d '#' ); # Use the first heading as the Name.
 
-        sed "/%CONTENT%/r $2" "$TEMPLATES"/entry.html \
-                | sed -e 's/%CONTENT%//' \
-                        -e "s:%TITLE%:$NAME:" \
-                        > "$ENTRIES"/"${1%.md}".html
+        escaped=$(printf '%s' "$NAME" | sed 's/[\\&:]/\\&/g')
+        sed -e "s:%TITLE%:$escaped:" -e "/%CONTENT%/r $2" -e '/%CONTENT%/d' \
+                "$TEMPLATES/entry.html" > "$ENTRIES/${1%.md}.html"
 }
 
 # Take all markdown files in src/ (excluding drafts) and create corresponding html files in entries/,
 # also creates/updates rss feed , blogpage and index.html
 build () {
 
-        head -n -3 "$TEMPLATES"/rss.xml > "$DST"/rss.xml # initialize rss.xml to add items to later
+        command -v markdown >/dev/null || { echo "Install Discount markdown first" >&2; return 1; }
+        cp "$TEMPLATES/style.css" "$DST/style.css" || return 1
+        [ "$1" = html ] || head -n -3 "$TEMPLATES"/rss.xml > "$DST"/rss.xml # initialize rss.xml to add items to later
 
         # Take all of the latest posts and order them from new to oldest.
         LATEST=$(sortfiles | sed -e "s:^:$ENTRIES/:g" -e "s/\.md/\.html/g" )
@@ -246,20 +256,24 @@ build () {
                 file=$(basename "$entry");
                 RAWHTML=$ENTRIES/${file%.md}-tmp.html;
                
-                markdown -f fencedcode "$entry" | \
-                        sed -e 's/\/> <!---height=/ style="width:100%;height:auto;max-width:/g' \
-                            -e 's/px--->/px" \/>/g' > "$RAWHTML";
+                markdown -f fencedcode "$entry" > "$RAWHTML" || return 1
+                sed -i -e 's/\/> <!---height=/ style="width:100%;height:auto;max-width:/g' \
+                            -e 's/px--->/px" \/>/g' "$RAWHTML";
 
-                [ -f "$ENTRIES"/"${file%.md}".html ] || makepage "$file" "$RAWHTML";
-                additem "$entry" "$file" "$RAWHTML" # Add entry to rss.xml 
+                makepage "$file" "$RAWHTML";
+                [ "$1" = html ] || additem "$entry" "$file" "$RAWHTML" # Add entry to rss.xml
                 [ -f "$RAWHTML" ] && rm "$RAWHTML" 
         done
 
-        echo "</channel>" >> "$DST"/rss.xml
-        echo "</rss>" >> "$DST"/rss.xml
+        [ "$1" = html ] || echo "</channel>" >> "$DST"/rss.xml
+        [ "$1" = html ] || echo "</rss>" >> "$DST"/rss.xml
         addsummary;
         blogpage;
-        [ -f tags.txt ] && addtags; # ONLY ADD TAGS IF tags.txt is present
+        if [ -f "$TAGS" ]; then
+                addtags
+        else
+                sed -i '/^%TAGS%$/d' "$DST/blogpage.html" "$ENTRIES"/*.html
+        fi
 }
 
 tree () {
@@ -297,6 +311,7 @@ case $1 in
                 exit 1;;
 
         b|build) build;;
+        html) build html;;
 
         t|tree) tree;;
 
@@ -307,6 +322,7 @@ case $1 in
                 printf "\tl, list - list all blog entries\n"
                 printf "\td, draft - edit or create drafts\n"
                 printf "\tfd, finishdraft - move draft to src folder - ready to build\n"
+                printf "\thtml - rebuild HTML without updating RSS\n"
                 printf "\tb, build - build blog - ready to deploy\n"
                 printf "\trm, remove - remove a given entry\n"
                 printf "\tr, rename - rename a given entry\n"
